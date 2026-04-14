@@ -6,11 +6,20 @@ Hydralisk runs a local web server that walks through the full OAuth consent flow
 
 ![Hydralisk UI](static/UI.png)
 
-## Prerequisites
+## Getting started
 
-An OAuth app must exist on your tailnet before using Hydralisk. You must be a tailnet admin to create one.
+### 1. Enable feature flags on your tailnet
 
-Create the app via the API:
+Your tailnet must have the following feature flags enabled:
+
+- `stateless-access-token`
+- `oauth-authorization-flow`
+
+Contact your Tailscale account team or enable them via the admin console if available.
+
+### 2. Create an OAuth app
+
+OAuth apps can currently only be created via the API. You must be a tailnet admin.
 
 ```bash
 curl -X POST https://login.tailscale.com/api/v2/tailnet/-/oauth-apps \
@@ -23,7 +32,7 @@ curl -X POST https://login.tailscale.com/api/v2/tailnet/-/oauth-apps \
   }'
 ```
 
-The response contains the `clientSecret` you'll need to run Hydralisk:
+The response contains the `clientSecret` you'll need in the next step:
 
 ```json
 {
@@ -38,13 +47,41 @@ The response contains the `clientSecret` you'll need to run Hydralisk:
 
 If using a custom `--listen` address, make sure the `redirectUris` in the OAuth app match your `--redirect-uri`.
 
-## Usage
+### 3. Build and start Hydralisk
 
+```bash
+make dev
+make run ARGS="--secret tskey-app-<secret>"
 ```
-make dev                                       # build to builds/hydralisk
-make run                                       # build and run
-make run ARGS="--secret tskey-app-1234-1234"   # build and run with extra flags
+
+Or using an environment variable:
+
+```bash
+export HYDRALISK_SECRET="tskey-app-<secret>"
+make run
 ```
+
+Hydralisk starts on http://localhost:31545 by default.
+
+### 4. Provision nodes
+
+1. Open http://localhost:31545 in your browser.
+2. Enter a user login (e.g. `alice@example.com`) in the text field.
+3. Click **Provision (single use)** or **Provision (new consent)** to start the OAuth consent flow.
+4. A new tab opens where you log in and approve the authorization request.
+5. After approval, you're redirected back to Hydralisk. A new tsnet node (`hydralisk-N`) begins connecting to your tailnet.
+6. The dashboard updates in real time as the node connects. Once ready, the node appears in your tailnet's machine list.
+
+### 5. Reuse tokens for subsequent provisions
+
+After the first consent flow, the user's tokens appear on the dashboard. You can:
+
+- Click **Reuse access token** to provision another node without any consent flow.
+- Click **Refresh token** to obtain a new access token using the stored refresh token (the refresh token is rotated on each use).
+
+### 6. Clean up
+
+Nodes removed from the tailnet (via the admin console or API) are automatically detected and stopped by Hydralisk.
 
 ### Flags and environment variables
 
